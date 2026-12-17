@@ -5,65 +5,50 @@ jobs:
   build:
     runs-on: ubuntu-22.04
     steps:
+      - name: Maximize build space
+        uses: easimon/maximize-build-space@master
+        with:
+          root-reserve-mb: 512
+          swap-size-mb: 4096
+          remove-dotnet: 'true'
+          remove-android: 'true'
+          remove-haskell: 'true'
+          remove-codeql: 'true'
+          remove-docker-images: 'true'
       - name: Free Disk Space
         run: |
-          echo "BEFORE:"
           df -h
-          sudo rm -rf /usr/share/dotnet
-          sudo rm -rf /opt/ghc
-          sudo rm -rf /opt/hostedtoolcache
-          sudo rm -rf /usr/local/share/boost
-          sudo rm -rf /usr/local/lib/android
-          sudo rm -rf /usr/share/swift
-          sudo rm -rf /usr/lib/jvm
-          sudo rm -rf /opt/az
-          sudo rm -rf /usr/local/bin/bicep
-          sudo rm -rf /usr/local/bin/pulumi
-          sudo rm -rf /usr/share/miniconda
-          sudo rm -rf /usr/share/az
-          sudo rm -rf /home/runner/.cache
+          sudo rm -rf /usr/share/dotnet /opt/ghc /opt/hostedtoolcache /usr/local/share/boost /usr/local/lib/android /usr/share/swift /usr/lib/jvm /opt/az /usr/share/miniconda
           sudo docker image prune --all --force || true
-          sudo docker container prune --force || true
           sudo apt-get clean || true
-          sudo swapoff -a || true
-          echo "AFTER FREE:"
           df -h
       - name: Checkout Manifest Rivenmax
         uses: actions/checkout@v4
         with:
           path: manifest_Rivenmax
           ref: lineage-22.1
-      - name: Init Repo Lineage 22.1 Partial Clone
+      - name: Init Repo Lineage 22.1
         run: |
           mkdir -p ~/bin
           curl https://storage.googleapis.com/git-repo-downloads/repo > ~/bin/repo
           chmod a+x ~/bin/repo
           export PATH=~/bin:$PATH
-          git config --global core.compression 1
-          git config --global fetch.parallel 1
-          git config --global extensions.partialClone true
+          git config --global user.email "rivenmax@local"
+          git config --global user.name "Rivenmax"
           mkdir -p lineage && cd lineage
-          repo init -u https://github.com/LineageOS/android.git -b lineage-22.1 --git-lfs --depth=1 --partial-clone --clone-filter=blob:none
+          repo init -u https://github.com/LineageOS/android.git -b lineage-22.1 --depth=1 --git-lfs
           mkdir -p .repo/local_manifests
           cp ../manifest_Rivenmax/local_manifests/A57.xml .repo/local_manifests/A57.xml
           repo sync -c --no-tags --no-clone-bundle --optimized-fetch --prune -j4 --force-sync --current-branch
-          echo "AFTER SYNC:"
           df -h
       - name: Hapus Repo Biar Disk Lega
         working-directory: lineage
         run: |
-          echo "BEFORE CLEAN:"
           df -h
-          rm -rf .repo
+          rm -rf .repo/projects .repo/project-objects
           rm -rf device/google device/lge device/motorola device/oneplus device/samsung device/sony device/xiaomi device/zuk || true
-          rm -rf external/chromium-webview || true
-          rm -rf prebuilts/vndk/v32 prebuilts/vndk/v33 prebuilts/vndk/v34 || true
-          echo "AFTER CLEAN:"
+          rm -rf prebuilts/vndk/v32 prebuilts/vndk/v33 || true
           df -h
-      - name: Fix PATH_OVERRIDE_SOONG
-        working-directory: lineage
-        run: |
-          sed -i 's/\$(PATH_OVERRIDE_SOONG)//g' vendor/lineage/build/soong/Android.bp
       - name: Restore Release Keys Rivenmax
         working-directory: lineage
         run: |
@@ -76,6 +61,8 @@ jobs:
           echo "${{ secrets.SHARED_X509 }}" | base64 -d > vendor/keys/shared.x509.pem
           echo "${{ secrets.MEDIA_PK8 }}" | base64 -d > vendor/keys/media.pk8
           echo "${{ secrets.MEDIA_X509 }}" | base64 -d > vendor/keys/media.x509.pem
+          cp vendor/keys/releasekey.pk8 vendor/keys/testkey.pk8
+          cp vendor/keys/releasekey.x509.pem vendor/keys/testkey.x509.pem
           ls -lh vendor/keys/
       - name: Rebrand To Rivenmax Full
         working-directory: lineage
@@ -86,23 +73,17 @@ jobs:
           sed -i 's/PRODUCT_BRAND :=.*/PRODUCT_BRAND := Rivenmax/g' rivenmax_A57.mk
           sed -i 's/PRODUCT_MANUFACTURER :=.*/PRODUCT_MANUFACTURER := Rivenmax/g' rivenmax_A57.mk
           sed -i 's/PRODUCT_MODEL :=.*/PRODUCT_MODEL := Rivenmax A57/g' rivenmax_A57.mk
-          sed -i 's/PRODUCT_RELEASE_NAME :=.*/PRODUCT_RELEASE_NAME := Rivenmax A57/g' rivenmax_A57.mk
+          echo 'PRODUCT_DEFAULT_DEV_CERTIFICATE := vendor/keys/releasekey' >> rivenmax_A57.mk
+          echo 'PRODUCT_OTA_PUBLIC_KEYS := vendor/keys/releasekey.x509.pem' >> rivenmax_A57.mk
           sed -i 's/lineage_A57/rivenmax_A57/g' AndroidProducts.mk
           cat rivenmax_A57.mk
           cat AndroidProducts.mk
-          cd ../../..
-          sed -i 's/LineageOS/RivenmaxOS/g' vendor/lineage/config/common.mk
-          sed -i 's/lineage/Rivenmax/g' vendor/lineage/config/version.mk
       - name: Fix Baterai 22.1 Classic ML
         working-directory: lineage
         run: |
           echo "ro.vendor.qti.sys.fw.bg_apps_limit=12" >> device/oppo/A57/vendor.prop
           echo "ro.rivenmax.version=Rivenmax-22.1-A57-Classic-ML" >> device/oppo/A57/vendor.prop
-          echo "ro.lineage.version=Rivenmax-22.1-A57-Classic-ML" >> device/oppo/A57/vendor.prop
           echo "persist.sys.ambient_display=false" >> device/oppo/A57/vendor.prop
-          echo "debug.sf.disable_backpressure=1" >> device/oppo/A57/vendor.prop
-          echo "persist.vendor.qti.inputopts.enable=false" >> device/oppo/A57/vendor.prop
-          echo "ro.vendor.power.thermal=true" >> device/oppo/A57/vendor.prop
           cat device/oppo/A57/vendor.prop
       - name: Build Rivenmax 22.1
         working-directory: lineage
@@ -111,10 +92,16 @@ jobs:
           lunch rivenmax_A57-userdebug
           export ALLOW_MISSING_DEPENDENCIES=true
           export LC_ALL=C
-          export PRODUCT_DEFAULT_DEV_CERTIFICATE=vendor/keys/releasekey
-          mka bacon -j$(nproc --all)
+          export USE_CCACHE=0
+          export BUILD_USERNAME=Rivenmax
+          export BUILD_HOSTNAME=Rivenmax
+          mka bacon -j4
+          df -h
+          ls -lh out/target/product/A57/*.zip
       - name: Upload Rivenmax ROM
         uses: actions/upload-artifact@v4
         with:
           name: Rivenmax-22.1-A57
           path: lineage/out/target/product/A57/*.zip
+          retention-days: 1
+          compression-level: 0

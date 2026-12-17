@@ -8,8 +8,8 @@ jobs:
       - name: Maximize build space
         uses: easimon/maximize-build-space@master
         with:
-          root-reserve-mb: 512
-          swap-size-mb: 4096
+          root-reserve-mb: 8192
+          swap-size-mb: 1024
           remove-dotnet: 'true'
           remove-android: 'true'
           remove-haskell: 'true'
@@ -39,6 +39,22 @@ jobs:
           repo init -u https://github.com/LineageOS/android.git -b lineage-22.1 --depth=1 --git-lfs
           mkdir -p .repo/local_manifests
           cp ../manifest_Rivenmax/local_manifests/A57.xml .repo/local_manifests/A57.xml
+          cat > .repo/local_manifests/remove.xml <<'EOF'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <manifest>
+            <remove-project name="LineageOS/android_device_google_gs101" />
+            <remove-project name="LineageOS/android_device_google_gs201" />
+            <remove-project name="LineageOS/android_device_google_zuma" />
+            <remove-project name="LineageOS/android_prebuilts_clang_host_darwin-x86" />
+            <remove-project name="LineageOS/android_prebuilts_gcc_darwin-x86_aarch64_aarch64-linux-android-4.9" />
+            <remove-project name="LineageOS/android_prebuilts_gcc_darwin-x86_arm_arm-linux-androideabi-4.9" />
+            <remove-project name="LineageOS/android_prebuilts_gcc_darwin-x86_x86_x86_64-linux-android-4.9" />
+            <remove-project name="LineageOS/android_external_chromium-webview_prebuilt_arm" />
+            <remove-project name="LineageOS/android_external_chromium-webview_prebuilt_arm64" />
+            <remove-project name="LineageOS/android_external_chromium-webview_prebuilt_x86" />
+            <remove-project name="LineageOS/android_external_chromium-webview_prebuilt_x86_64" />
+          </manifest>
+          EOF
           repo sync -c --no-tags --no-clone-bundle --optimized-fetch --prune -j4 --force-sync --current-branch
           df -h
       - name: Hapus Repo Biar Disk Lega

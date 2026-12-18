@@ -39,22 +39,28 @@ jobs:
           repo init -u https://github.com/LineageOS/android.git -b lineage-22.1 --depth=1 --git-lfs
           mkdir -p .repo/local_manifests
           cp ../manifest_Rivenmax/local_manifests/A57.xml .repo/local_manifests/A57.xml
-          cat > .repo/local_manifests/remove.xml <<'EOF'
-          <?xml version="1.0" encoding="UTF-8"?>
-          <manifest>
-            <remove-project name="LineageOS/android_device_google_gs101" />
-            <remove-project name="LineageOS/android_device_google_gs201" />
-            <remove-project name="LineageOS/android_device_google_zuma" />
-            <remove-project name="LineageOS/android_prebuilts_clang_host_darwin-x86" />
-            <remove-project name="LineageOS/android_prebuilts_gcc_darwin-x86_aarch64_aarch64-linux-android-4.9" />
-            <remove-project name="LineageOS/android_prebuilts_gcc_darwin-x86_arm_arm-linux-androideabi-4.9" />
-            <remove-project name="LineageOS/android_prebuilts_gcc_darwin-x86_x86_x86_64-linux-android-4.9" />
-            <remove-project name="LineageOS/android_external_chromium-webview_prebuilt_arm" />
-            <remove-project name="LineageOS/android_external_chromium-webview_prebuilt_arm64" />
-            <remove-project name="LineageOS/android_external_chromium-webview_prebuilt_x86" />
-            <remove-project name="LineageOS/android_external_chromium-webview_prebuilt_x86_64" />
-          </manifest>
-          EOF
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET, glob
+          bad = ["darwin", "device/google", "device/lge", "device/motorola", "device/oneplus", "device/samsung", "device/sony", "device/xiaomi", "chromium-webview/prebuilt"]
+          names = []
+          for f in glob.glob(".repo/manifests/**/*.xml", recursive=True):
+              try:
+                  root = ET.parse(f).getroot()
+              except:
+                  continue
+              for p in root.iter("project"):
+                  path = p.get("path") or ""
+                  name = p.get("name") or ""
+                  if any(b in path for b in bad) and name not in names:
+                      names.append(name)
+          print("Removing:", names)
+          with open(".repo/local_manifests/remove.xml", "w") as out:
+              out.write('<?xml version="1.0" encoding="UTF-8"?>\n<manifest>\n')
+              for n in names:
+                  out.write(f'  <remove-project name="{n}" />\n')
+              out.write("</manifest>\n")
+          PY
+          cat .repo/local_manifests/remove.xml
           repo sync -c --no-tags --no-clone-bundle --optimized-fetch --prune -j4 --force-sync --current-branch
           df -h
       - name: Hapus Repo Biar Disk Lega
@@ -62,7 +68,6 @@ jobs:
         run: |
           df -h
           rm -rf .repo/projects .repo/project-objects
-          rm -rf device/google device/lge device/motorola device/oneplus device/samsung device/sony device/xiaomi device/zuk || true
           rm -rf prebuilts/vndk/v32 prebuilts/vndk/v33 || true
           df -h
       - name: Restore Release Keys Rivenmax
